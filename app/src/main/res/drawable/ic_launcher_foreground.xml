@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Subtle back card peeking left -->
+    <path
+        android:fillColor="#477A8B"
+        android:pathData="M29,34C29,30.69 31.69,28 35,28L63,28C66.31,28 69,30.69 69,34L69,70C69,73.31 66.31,76 63,76L35,76C31.69,76 29,73.31 29,70Z" />
+    <!-- Primary front card slightly tilted right -->
+    <group
+        android:pivotX="54"
+        android:pivotY="56"
+        android:rotation="8">
+        <path
+            android:fillColor="#F7F6F3"
+            android:pathData="M37,32C37,28.69 39.69,26 43,26L71,26C74.31,26 77,28.69 77,32L77,68C77,71.31 74.31,74 71,74L43,74C39.69,74 37,71.31 37,68Z" />
+        <!-- Clean check mark inside front card -->
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M48.5,51L54.2,56.7L66.5,44.4"
+            android:strokeWidth="4.2"
+            android:strokeColor="#2B5B6C"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>
