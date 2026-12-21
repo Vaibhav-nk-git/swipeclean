@@ -130,4 +130,38 @@ class DecisionEngineTest {
         assertEquals(listOf(1L, 3L, 2L), DecisionEngine.sortItems(all, SortOrder.OLDEST_FIRST).map { it.mediaStoreId })
         assertEquals(listOf(3L, 1L, 2L), DecisionEngine.sortItems(all, SortOrder.LARGEST_FIRST).map { it.mediaStoreId })
     }
+
+    @Test
+    fun resolveSwipeDirectionNeverInvertsFastSwipes() {
+        val width = 1000f
+        val minVel = 500f
+
+        // Fast right flick with positive displacement keeps
+        assertEquals(
+            SwipeDirection.RIGHT,
+            DecisionEngine.resolveSwipeDirection(displacementX = 140f, velocityX = 1800f, cardWidthPx = width, minFlickVelocityPx = minVel),
+        )
+        // Fast left flick with negative displacement deletes
+        assertEquals(
+            SwipeDirection.LEFT,
+            DecisionEngine.resolveSwipeDirection(displacementX = -140f, velocityX = -1800f, cardWidthPx = width, minFlickVelocityPx = minVel),
+        )
+        // Opposing velocity rebound while clearly dragged right still returns null (never LEFT)
+        assertNull(
+            DecisionEngine.resolveSwipeDirection(displacementX = 140f, velocityX = -2000f, cardWidthPx = width, minFlickVelocityPx = minVel),
+        )
+        // Opposing velocity rebound while clearly dragged left still returns null (never RIGHT)
+        assertNull(
+            DecisionEngine.resolveSwipeDirection(displacementX = -140f, velocityX = 2000f, cardWidthPx = width, minFlickVelocityPx = minVel),
+        )
+        // Past distance threshold always commits in drag direction
+        assertEquals(
+            SwipeDirection.RIGHT,
+            DecisionEngine.resolveSwipeDirection(displacementX = 320f, velocityX = -1500f, cardWidthPx = width, minFlickVelocityPx = minVel),
+        )
+        assertEquals(
+            SwipeDirection.LEFT,
+            DecisionEngine.resolveSwipeDirection(displacementX = -320f, velocityX = 1500f, cardWidthPx = width, minFlickVelocityPx = minVel),
+        )
+    }
 }

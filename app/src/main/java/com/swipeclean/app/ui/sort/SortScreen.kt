@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -35,7 +36,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,24 +51,27 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import com.swipeclean.app.data.DecisionEngine
 import com.swipeclean.app.data.Formatters
 import com.swipeclean.app.data.MediaItemEntity
 import com.swipeclean.app.data.MediaKind
@@ -96,35 +99,14 @@ fun SortScreen(
 
     LaunchedEffect(viewModel) {
         viewModel.messages.collect { message ->
-            snackbarHostState.currentSnackbarData?.dismiss()
-            when (message) {
-                is SortMessage.Swiped -> {
-                    val label = if (message.direction == SwipeDirection.RIGHT) {
-                        "Kept"
-                    } else {
-                        "Moved to bin"
-                    }
-                    val result = snackbarHostState.showSnackbar(
-                        message = label,
-                        actionLabel = "Undo",
-                        duration = SnackbarDuration.Short,
-                    )
-                    if (result == SnackbarResult.ActionPerformed) {
-                        viewModel.undoLast()
-                    }
-                }
-                is SortMessage.Undone -> {
-                    snackbarHostState.showSnackbar(
-                        message = "Undid last swipe",
-                        duration = SnackbarDuration.Short,
-                    )
-                }
-                is SortMessage.Error -> {
-                    snackbarHostState.showSnackbar(
-                        message = message.text,
-                        duration = SnackbarDuration.Short,
-                    )
-                }
+            // Only show a snackbar when an actual file error occurs.
+            // Keep, delete, and undo actions stay quiet and snappy.
+            if (message is SortMessage.Error) {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                snackbarHostState.showSnackbar(
+                    message = message.text,
+                    duration = SnackbarDuration.Short,
+                )
             }
         }
     }
@@ -183,7 +165,7 @@ fun SortScreen(
                     scope.launch {
                         cardOffsetX.animateTo(
                             targetValue = targetX,
-                            animationSpec = tween(durationMillis = 200),
+                            animationSpec = tween(durationMillis = 150),
                         )
                         viewModel.swipe(current, direction)
                         isAnimatingDecision = false
@@ -224,57 +206,71 @@ fun SortScreen(
                         }
                     }
 
-                    // Active draggable card
+                    // Active draggable card.
+                    // Gestures run on an untransformed parent Box so card translation/rotation
+                    // can never distort pointer coordinates or invert fast-swipe velocity.
                     key(current.id) {
-                        val thresholdPx = widthPx * 0.30f
-                        val velocityThresholdPx = with(density) { 680.dp.toPx() }
-                        val flingTargetPx = widthPx * 1.25f
+                        val velocityThresholdPx = with(density) { 520.dp.toPx() }
+                        val flingTargetPx = widthPx * 1.3f
 
-                        SwipeMediaCard(
-                            item = current,
-                            overlayProgress = dragProgress,
+                        Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .graphicsLayer {
-                                    translationX = cardOffsetX.value
-                                    translationY = cardOffsetY.value
-                                    rotationZ = (cardOffsetX.value / widthPx) * 14f
-                                }
                                 .pointerInput(current.id) {
                                     detectTapGestures(
                                         onTap = { onOpenPreview(current) },
                                     )
                                 }
                                 .pointerInput(current.id) {
-                                    val velocityTracker = VelocityTracker()
+                                    var dragX = 0f
+                                    var dragY = 0f
+                                    val samples = ArrayDeque<Pair<Long, Float>>()
+
                                     detectDragGestures(
                                         onDragStart = {
-                                            velocityTracker.resetTracking()
+                                            dragX = cardOffsetX.value
+                                            dragY = cardOffsetY.value
+                                            samples.clear()
                                         },
                                         onDrag = { change, dragAmount ->
                                             if (isAnimatingDecision) return@detectDragGestures
                                             change.consume()
-                                            velocityTracker.addPosition(
-                                                change.uptimeMillis,
-                                                change.position,
-                                            )
+                                            dragX += dragAmount.x
+                                            dragY += dragAmount.y * 0.2f
+
+                                            val now = change.uptimeMillis
+                                            samples.addLast(now to dragX)
+                                            while (samples.size > 1 && now - samples.first().first > 120L) {
+                                                samples.removeFirst()
+                                            }
+
                                             scope.launch {
-                                                cardOffsetX.snapTo(cardOffsetX.value + dragAmount.x)
-                                                cardOffsetY.snapTo(cardOffsetY.value + dragAmount.y * 0.25f)
+                                                cardOffsetX.snapTo(dragX)
+                                                cardOffsetY.snapTo(dragY)
                                             }
                                         },
                                         onDragEnd = {
                                             if (isAnimatingDecision) return@detectDragGestures
-                                            val vx = velocityTracker.calculateVelocity().x
-                                            val x = cardOffsetX.value
-                                            when {
-                                                x > thresholdPx || vx > velocityThresholdPx -> {
-                                                    commitSwipe(SwipeDirection.RIGHT, flingTargetPx)
-                                                }
-                                                x < -thresholdPx || vx < -velocityThresholdPx -> {
-                                                    commitSwipe(SwipeDirection.LEFT, -flingTargetPx)
-                                                }
-                                                else -> {
+                                            val vx = if (samples.size >= 2) {
+                                                val first = samples.first()
+                                                val last = samples.last()
+                                                val dtSec = (last.first - first.first) / 1000f
+                                                if (dtSec > 0.008f) (last.second - first.second) / dtSec else 0f
+                                            } else {
+                                                0f
+                                            }
+                                            samples.clear()
+
+                                            val direction = DecisionEngine.resolveSwipeDirection(
+                                                displacementX = dragX,
+                                                velocityX = vx,
+                                                cardWidthPx = widthPx,
+                                                minFlickVelocityPx = velocityThresholdPx,
+                                            )
+                                            when (direction) {
+                                                SwipeDirection.RIGHT -> commitSwipe(SwipeDirection.RIGHT, flingTargetPx)
+                                                SwipeDirection.LEFT -> commitSwipe(SwipeDirection.LEFT, -flingTargetPx)
+                                                null -> {
                                                     scope.launch {
                                                         launch {
                                                             cardOffsetX.animateTo(
@@ -299,6 +295,7 @@ fun SortScreen(
                                             }
                                         },
                                         onDragCancel = {
+                                            samples.clear()
                                             scope.launch {
                                                 cardOffsetX.animateTo(0f)
                                                 cardOffsetY.animateTo(0f)
@@ -306,7 +303,19 @@ fun SortScreen(
                                         },
                                     )
                                 },
-                        )
+                        ) {
+                            SwipeMediaCard(
+                                item = current,
+                                overlayProgress = dragProgress,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer {
+                                        translationX = cardOffsetX.value
+                                        translationY = cardOffsetY.value
+                                        rotationZ = (cardOffsetX.value / widthPx) * 14f
+                                    },
+                            )
+                        }
                     }
                 }
 
@@ -390,81 +399,108 @@ private fun SortTopBar(
                 onSelect = onSelectKind,
             )
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(
-                    onClick = onUndo,
-                    enabled = canUndo,
-                    modifier = Modifier.semantics { contentDescription = "Undo last swipe" },
-                ) {
-                    Icon(
-                        imageVector = AppIcons.Undo,
-                        contentDescription = "Undo",
-                        tint = if (canUndo) {
-                            MaterialTheme.colorScheme.onBackground
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
-                        },
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-
-                Box {
-                    IconButton(
-                        onClick = { menuExpanded = true },
-                        modifier = Modifier.semantics { contentDescription = "Sort order" },
-                    ) {
-                        Icon(
-                            imageVector = AppIcons.SortOrder,
-                            contentDescription = "Sort order",
-                            tint = MaterialTheme.colorScheme.onBackground,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-                    DropdownMenu(
-                        expanded = menuExpanded,
-                        onDismissRequest = { menuExpanded = false },
-                        containerColor = MaterialTheme.colorScheme.surface,
-                    ) {
-                        SortOrderMenuItem(
-                            label = "Newest first",
-                            selected = sortOrder == SortOrder.NEWEST_FIRST,
-                            onClick = {
-                                menuExpanded = false
-                                onSelectSortOrder(SortOrder.NEWEST_FIRST)
-                            },
-                        )
-                        SortOrderMenuItem(
-                            label = "Oldest first",
-                            selected = sortOrder == SortOrder.OLDEST_FIRST,
-                            onClick = {
-                                menuExpanded = false
-                                onSelectSortOrder(SortOrder.OLDEST_FIRST)
-                            },
-                        )
-                        SortOrderMenuItem(
-                            label = "Largest first",
-                            selected = sortOrder == SortOrder.LARGEST_FIRST,
-                            onClick = {
-                                menuExpanded = false
-                                onSelectSortOrder(SortOrder.LARGEST_FIRST)
-                            },
-                        )
-                    }
-                }
+            IconButton(
+                onClick = onUndo,
+                enabled = canUndo,
+                modifier = Modifier.semantics { contentDescription = "Undo last swipe" },
+            ) {
+                Icon(
+                    imageVector = AppIcons.Undo,
+                    contentDescription = "Undo",
+                    tint = if (canUndo) {
+                        MaterialTheme.colorScheme.onBackground
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+                    },
+                    modifier = Modifier.size(22.dp),
+                )
             }
         }
 
-        val countText = if (remainingCount == 0) {
-            "0 left"
-        } else {
-            "$remainingCount left · ${sortOrderLabel(sortOrder)}"
+        // Second row: clear remaining counter on the left, labeled sort dropdown pill on the right.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            val noun = if (selectedKind == MediaKind.PHOTO) {
+                if (remainingCount == 1) "photo" else "photos"
+            } else {
+                if (remainingCount == 1) "video" else "videos"
+            }
+            Text(
+                text = if (remainingCount == 0) "All caught up" else "$remainingCount $noun left",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 2.dp),
+            )
+
+            Box {
+                Surface(
+                    shape = RoundedCornerShape(Radii.chip),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(Radii.chip))
+                        .clickable { menuExpanded = true }
+                        .semantics { contentDescription = "Change sort order" },
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = Spacing.sm, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.SortOrder,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(15.dp),
+                        )
+                        Text(
+                            text = sortOrderLabel(sortOrder),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Icon(
+                            imageVector = AppIcons.ChevronDown,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
+                }
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false },
+                    containerColor = MaterialTheme.colorScheme.surface,
+                ) {
+                    SortOrderMenuItem(
+                        label = "Newest first",
+                        selected = sortOrder == SortOrder.NEWEST_FIRST,
+                        onClick = {
+                            menuExpanded = false
+                            onSelectSortOrder(SortOrder.NEWEST_FIRST)
+                        },
+                    )
+                    SortOrderMenuItem(
+                        label = "Oldest first",
+                        selected = sortOrder == SortOrder.OLDEST_FIRST,
+                        onClick = {
+                            menuExpanded = false
+                            onSelectSortOrder(SortOrder.OLDEST_FIRST)
+                        },
+                    )
+                    SortOrderMenuItem(
+                        label = "Largest first",
+                        selected = sortOrder == SortOrder.LARGEST_FIRST,
+                        onClick = {
+                            menuExpanded = false
+                            onSelectSortOrder(SortOrder.LARGEST_FIRST)
+                        },
+                    )
+                }
+            }
         }
-        Text(
-            text = countText,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 2.dp),
-        )
     }
 }
 
@@ -683,57 +719,79 @@ private fun SwipeMediaCard(
                 )
             }
 
-            // Subtle drag tint + crisp status icon
+            // Subtle drag tint + crisp KEEP / DELETE stamp words popping on the moving photo
             if (overlayProgress > 0.04f) {
                 val strength = overlayProgress.coerceIn(0f, 1f)
+                val popAlpha = (strength * 1.5f).coerceIn(0f, 1f)
+                val popScale = 0.85f + 0.15f * popAlpha
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(semantic.keep.copy(alpha = 0.24f * strength)),
+                        .background(semantic.keep.copy(alpha = 0.22f * strength)),
                 ) {
-                    Box(
+                    SwipeStamp(
+                        label = "KEEP",
+                        accent = semantic.keep,
+                        rotation = -10f,
                         modifier = Modifier
                             .align(Alignment.TopStart)
                             .padding(Spacing.lg)
-                            .size(52.dp)
-                            .alpha(strength)
-                            .background(semantic.keep, CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = AppIcons.Check,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(28.dp),
-                        )
-                    }
+                            .graphicsLayer {
+                                alpha = popAlpha
+                                scaleX = popScale
+                                scaleY = popScale
+                            },
+                    )
                 }
             } else if (overlayProgress < -0.04f) {
                 val strength = (-overlayProgress).coerceIn(0f, 1f)
+                val popAlpha = (strength * 1.5f).coerceIn(0f, 1f)
+                val popScale = 0.85f + 0.15f * popAlpha
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(semantic.trash.copy(alpha = 0.24f * strength)),
+                        .background(semantic.trash.copy(alpha = 0.22f * strength)),
                 ) {
-                    Box(
+                    SwipeStamp(
+                        label = "DELETE",
+                        accent = semantic.trash,
+                        rotation = 10f,
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(Spacing.lg)
-                            .size(52.dp)
-                            .alpha(strength)
-                            .background(semantic.trash, CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = AppIcons.Bin,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(26.dp),
-                        )
-                    }
+                            .graphicsLayer {
+                                alpha = popAlpha
+                                scaleX = popScale
+                                scaleY = popScale
+                            },
+                    )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SwipeStamp(
+    label: String,
+    accent: Color,
+    rotation: Float,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .rotate(rotation)
+            .background(Color(0xB80E0E0D), RoundedCornerShape(Radii.chip))
+            .border(2.5.dp, accent, RoundedCornerShape(Radii.chip))
+            .padding(horizontal = Spacing.md, vertical = Spacing.xs),
+    ) {
+        Text(
+            text = label,
+            color = accent,
+            fontSize = 24.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 2.sp,
+        )
     }
 }
 

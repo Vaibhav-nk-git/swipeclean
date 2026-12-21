@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -50,6 +51,9 @@ import com.swipeclean.app.ui.theme.SwipeCleanTheme
 fun HomeScreen(
     viewModel: HomeViewModel,
     hasPartialVisualAccess: Boolean,
+    isDarkTheme: Boolean,
+    onToggleTheme: () -> Unit,
+    onShowTour: () -> Unit,
     onAllowFullAccess: () -> Unit,
     onOpenSort: (MediaKind) -> Unit,
     onOpenBin: () -> Unit,
@@ -64,21 +68,44 @@ fun HomeScreen(
             .padding(horizontal = Spacing.md, vertical = Spacing.lg),
         verticalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
-        // Calm header
-        Column(
-            modifier = Modifier.padding(top = Spacing.xs, bottom = Spacing.xs),
-            verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
+        // Calm header with tour & theme toggle actions
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = Spacing.xs, bottom = Spacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = "SwipeClean",
-                style = MaterialTheme.typography.headlineLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            Text(
-                text = "Swipe right to keep, left to move to the bin.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
+            ) {
+                Text(
+                    text = "SwipeClean",
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                Text(
+                    text = "Swipe right to keep, left to move to the bin.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            IconButton(onClick = onShowTour) {
+                Icon(
+                    imageVector = AppIcons.Help,
+                    contentDescription = "Show app tour",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            IconButton(onClick = onToggleTheme) {
+                Icon(
+                    imageVector = if (isDarkTheme) AppIcons.Sun else AppIcons.Moon,
+                    contentDescription = if (isDarkTheme) "Switch to light mode" else "Switch to dark mode",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
         }
 
         if (hasPartialVisualAccess) {

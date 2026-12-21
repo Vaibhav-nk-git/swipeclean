@@ -67,6 +67,30 @@ object DecisionEngine {
             )
         }
     }
+
+    /**
+     * Resolves swipe direction from untransformed horizontal displacement and velocity.
+     * - Commits on distance threshold regardless of velocity.
+     * - Commits on fast flick only when velocity and displacement point in the same direction,
+     *   preventing fast swipes from ever triggering the opposite action.
+     */
+    fun resolveSwipeDirection(
+        displacementX: Float,
+        velocityX: Float,
+        cardWidthPx: Float,
+        minFlickVelocityPx: Float,
+    ): SwipeDirection? {
+        if (cardWidthPx <= 0f) return null
+        val distanceThreshold = cardWidthPx * 0.28f
+        val minFlickDisplacement = cardWidthPx * 0.08f
+        return when {
+            displacementX >= distanceThreshold -> SwipeDirection.RIGHT
+            displacementX <= -distanceThreshold -> SwipeDirection.LEFT
+            velocityX >= minFlickVelocityPx && displacementX >= minFlickDisplacement -> SwipeDirection.RIGHT
+            velocityX <= -minFlickVelocityPx && displacementX <= -minFlickDisplacement -> SwipeDirection.LEFT
+            else -> null
+        }
+    }
 }
 
 /**

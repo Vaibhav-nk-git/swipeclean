@@ -384,4 +384,90 @@ object AppIcons {
             }
         }.build()
     }
+
+    val Sun: ImageVector by lazy {
+        ImageVector.Builder("Sun", 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                stroke = Stroke,
+                strokeLineWidth = StrokeWidth,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(12f, 8f)
+                arcToRelative(4f, 4f, 0f, isMoreThanHalf = true, isPositiveArc = false, 0f, 8f)
+                arcToRelative(4f, 4f, 0f, isMoreThanHalf = true, isPositiveArc = false, 0f, -8f)
+                close()
+                moveTo(12f, 2.75f)
+                verticalLineTo(4.75f)
+                moveTo(12f, 19.25f)
+                verticalLineTo(21.25f)
+                moveTo(2.75f, 12f)
+                horizontalLineTo(4.75f)
+                moveTo(19.25f, 12f)
+                horizontalLineTo(21.25f)
+                moveTo(5.46f, 5.46f)
+                lineTo(6.88f, 6.88f)
+                moveTo(17.12f, 17.12f)
+                lineTo(18.54f, 18.54f)
+                moveTo(18.54f, 5.46f)
+                lineTo(17.12f, 6.88f)
+                moveTo(6.88f, 17.12f)
+                lineTo(5.46f, 18.54f)
+            }
+        }.build()
+    }
+
+    val Moon: ImageVector by lazy {
+        ImageVector.Builder("Moon", 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                stroke = Stroke,
+                strokeLineWidth = StrokeWidth,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(20.2f, 14.4f)
+                arcToRelative(8.2f, 8.2f, 0f, isMoreThanHalf = true, isPositiveArc = true, -10.6f, -10.6f)
+                arcToRelative(6.4f, 6.4f, 0f, isMoreThanHalf = false, isPositiveArc = false, 10.6f, 10.6f)
+                close()
+            }
+        }.build()
+    }
+
+    val Help: ImageVector by lazy {
+        ImageVector.Builder("Help", 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                stroke = Stroke,
+                strokeLineWidth = StrokeWidth,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(12f, 3.5f)
+                arcToRelative(8.5f, 8.5f, 0f, isMoreThanHalf = true, isPositiveArc = false, 0f, 17f)
+                arcToRelative(8.5f, 8.5f, 0f, isMoreThanHalf = true, isPositiveArc = false, 0f, -17f)
+                close()
+                moveTo(9.4f, 9.6f)
+                curveTo(9.6f, 8.25f, 10.65f, 7.5f, 12f, 7.5f)
+                curveTo(13.45f, 7.5f, 14.6f, 8.4f, 14.6f, 9.75f)
+                curveTo(14.6f, 11.2f, 13.1f, 11.65f, 12.25f, 12.35f)
+                curveTo(11.95f, 12.6f, 11.85f, 12.95f, 11.85f, 13.45f)
+                moveTo(12f, 16.3f)
+                verticalLineTo(16.45f)
+            }
+        }.build()
+    }
+
+    val ChevronDown: ImageVector by lazy {
+        ImageVector.Builder("ChevronDown", 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                stroke = Stroke,
+                strokeLineWidth = StrokeWidth,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(6.5f, 9.5f)
+                lineTo(12f, 15f)
+                lineTo(17.5f, 9.5f)
+            }
+        }.build()
+    }
 }

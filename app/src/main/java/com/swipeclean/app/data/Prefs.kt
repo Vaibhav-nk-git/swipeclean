@@ -3,8 +3,31 @@ package com.swipeclean.app.data
 import android.content.Context
 import androidx.core.content.edit
 
+enum class ThemeMode {
+    DARK,
+    LIGHT,
+}
+
 class Prefs(context: Context) {
     private val prefs = context.getSharedPreferences("swipeclean_prefs", Context.MODE_PRIVATE)
+
+    fun getThemeMode(): ThemeMode {
+        val raw = prefs.getString(KEY_THEME_MODE, ThemeMode.DARK.name)
+        return runCatching { ThemeMode.valueOf(raw ?: ThemeMode.DARK.name) }
+            .getOrDefault(ThemeMode.DARK)
+    }
+
+    fun setThemeMode(mode: ThemeMode) {
+        prefs.edit { putString(KEY_THEME_MODE, mode.name) }
+    }
+
+    fun isTourCompleted(): Boolean {
+        return prefs.getBoolean(KEY_TOUR_COMPLETED, false)
+    }
+
+    fun setTourCompleted(completed: Boolean = true) {
+        prefs.edit { putBoolean(KEY_TOUR_COMPLETED, completed) }
+    }
 
     fun getLastMediaKind(): MediaKind {
         val raw = prefs.getString(KEY_LAST_MEDIA_KIND, MediaKind.PHOTO.name)
@@ -44,6 +67,8 @@ class Prefs(context: Context) {
     }
 
     companion object {
+        private const val KEY_THEME_MODE = "theme_mode"
+        private const val KEY_TOUR_COMPLETED = "tour_completed"
         private const val KEY_LAST_MEDIA_KIND = "last_media_kind"
         private const val KEY_PHOTO_SORT_ORDER = "photo_sort_order"
         private const val KEY_VIDEO_SORT_ORDER = "video_sort_order"

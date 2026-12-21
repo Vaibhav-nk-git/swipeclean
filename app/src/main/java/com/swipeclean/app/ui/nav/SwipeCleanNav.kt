@@ -58,6 +58,9 @@ private data class TopTab(
 fun SwipeCleanNav(
     container: AppContainer,
     hasPartialVisualAccess: Boolean,
+    isDarkTheme: Boolean,
+    onToggleTheme: () -> Unit,
+    onShowTour: () -> Unit,
     onAllowFullAccess: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -191,6 +194,9 @@ fun SwipeCleanNav(
                     HomeScreen(
                         viewModel = homeViewModel,
                         hasPartialVisualAccess = hasPartialVisualAccess,
+                        isDarkTheme = isDarkTheme,
+                        onToggleTheme = onToggleTheme,
+                        onShowTour = onShowTour,
                         onAllowFullAccess = onAllowFullAccess,
                         onOpenSort = { kind ->
                             sortViewModel.selectMediaKind(kind)
