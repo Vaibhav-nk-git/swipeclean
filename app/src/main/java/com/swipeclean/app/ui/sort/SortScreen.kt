@@ -79,6 +79,7 @@ import com.swipeclean.app.data.SortOrder
 import com.swipeclean.app.data.SwipeDirection
 import com.swipeclean.app.ui.components.AppIcons
 import com.swipeclean.app.ui.components.EmptyState
+import com.swipeclean.app.ui.theme.DisplayFontFamily
 import com.swipeclean.app.ui.theme.Radii
 import com.swipeclean.app.ui.theme.Spacing
 import com.swipeclean.app.ui.theme.SwipeCleanTheme
@@ -789,6 +790,7 @@ private fun SwipeStamp(
         Text(
             text = label,
             color = accent,
+            fontFamily = DisplayFontFamily,
             fontSize = 24.sp,
             fontWeight = FontWeight.ExtraBold,
             letterSpacing = 2.sp,

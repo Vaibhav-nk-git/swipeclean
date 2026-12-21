@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.swipeclean.app.ui.components.AppIcons
+import com.swipeclean.app.ui.theme.DisplayFontFamily
 import com.swipeclean.app.ui.theme.Radii
 import com.swipeclean.app.ui.theme.Spacing
 import com.swipeclean.app.ui.theme.SwipeCleanTheme
@@ -380,9 +381,10 @@ private fun TourStampPill(
         Text(
             text = label,
             color = color,
+            fontFamily = DisplayFontFamily,
             fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.5.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 1.6.sp,
         )
     }
 }
