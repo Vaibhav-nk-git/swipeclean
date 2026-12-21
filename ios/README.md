@@ -24,7 +24,16 @@ Apple strictly sandboxes PhotoKit on iOS — no App Store or sideloaded app can 
 - **Undo** is **100% instant with zero pop-ups**.
 - **Bin → Delete permanently** sends all binned/selected items to `PHAssetChangeRequest.deleteAssets(...)` in **one** iOS confirmation prompt, moving them to iOS's **Recently Deleted** album (30 days).
 
-## Open and run on an iPhone
+## Build an `.ipa` in the cloud (no Xcode needed on this Mac)
+
+The repo includes [build-ios.yml](file:///Users/vaibhav_nk/Downloads/swipe%20clean/.github/workflows/build-ios.yml) for GitHub Actions (`macos-latest`):
+
+1. Push this repo to GitHub (private repo works fine).
+2. Open the **Actions** tab → **Build iOS IPA** (runs automatically on pushes touching `ios/`, or trigger manually with **Run workflow**).
+3. Download the **`SwipeClean-iOS-IPA`** artifact and unzip to get `SwipeClean.ipa`.
+4. Sideload `SwipeClean.ipa` onto your iPhone using **Sideloadly** or **AltStore** (free Apple ID works; re-sign every 7 days).
+
+## Open and run on an iPhone (with Xcode)
 
 Requirements: a Mac with **Xcode 16+** installed (free Apple ID is enough for personal sideloading).
 
