@@ -15,8 +15,11 @@ data class HomeOverview(
 )
 
 data class UndoOutcome(
+    val itemId: String? = null,
+    val itemKind: MediaKind? = null,
     val itemName: String,
     val restoredTo: ItemState,
+    val undoneDirection: SwipeDirection? = null,
     val error: String? = null,
 )
 
@@ -142,9 +145,17 @@ class MediaRepository(
             isTrashedInMediaStore = isTrashedAfter,
             nowMs = System.currentTimeMillis(),
         )
+        val undoneDirection = when (plan.logEntry.newState) {
+            ItemState.KEPT -> SwipeDirection.RIGHT
+            ItemState.TRASHED -> SwipeDirection.LEFT
+            ItemState.UNDECIDED -> null
+        }
         UndoOutcome(
+            itemId = plan.item.id,
+            itemKind = plan.item.kind,
             itemName = plan.item.displayName,
             restoredTo = plan.targetState,
+            undoneDirection = undoneDirection,
         )
     }
 }

@@ -23,6 +23,11 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+data class UndoAnimation(
+    val itemId: String,
+    val fromDirection: SwipeDirection,
+)
+
 data class SortUiState(
     val mediaKind: MediaKind = MediaKind.PHOTO,
     val sortOrder: SortOrder = SortOrder.NEWEST_FIRST,
@@ -30,6 +35,7 @@ data class SortUiState(
     val canUndo: Boolean = false,
     val showHint: Boolean = false,
     val otherKindRemaining: Int = 0,
+    val pendingUndoAnimation: UndoAnimation? = null,
 ) {
     val currentItem: MediaItemEntity? get() = items.firstOrNull()
     val nextItem: MediaItemEntity? get() = items.getOrNull(1)
@@ -56,6 +62,8 @@ class SortViewModel(
     )
     private val _skippedOrder = MutableStateFlow<Map<MediaKind, List<String>>>(emptyMap())
     private val _showHint = MutableStateFlow(!prefs.isSortHintDismissed())
+    private val _pendingUndo = MutableStateFlow<UndoAnimation?>(null)
+    private val _promotedItemId = MutableStateFlow<String?>(null)
 
     private val _messages = MutableSharedFlow<SortMessage>(extraBufferCapacity = 8)
     val messages: SharedFlow<SortMessage> = _messages.asSharedFlow()
@@ -73,16 +81,34 @@ class SortViewModel(
         orderedItemsFlow,
         _skippedOrder,
         repository.observeCanUndo(),
-        combine(_showHint, repository.observeHomeOverview()) { hint, overview -> hint to overview },
-    ) { (kind, order), dbItems, skippedMap, canUndo, (hint, overview) ->
+        combine(
+            _showHint,
+            repository.observeHomeOverview(),
+            _pendingUndo,
+            _promotedItemId,
+        ) { hint, overview, undoAnim, promotedId ->
+            Triple(hint, overview, undoAnim to promotedId)
+        },
+    ) { (kind, order), dbItems, skippedMap, canUndo, (hint, overview, undoPair) ->
+        val (undoAnim, promotedId) = undoPair
         val skippedIds = skippedMap[kind].orEmpty()
-        val reordered = if (skippedIds.isEmpty()) {
+        val baseOrder = if (skippedIds.isEmpty()) {
             dbItems
         } else {
             val rank = skippedIds.withIndex().associate { (idx, id) -> id to idx }
             val normal = dbItems.filter { it.id !in rank }
             val deferred = dbItems.filter { it.id in rank }.sortedBy { rank[it.id] }
             normal + deferred
+        }
+        val reordered = if (promotedId != null) {
+            val promoted = baseOrder.firstOrNull { it.id == promotedId }
+            if (promoted != null) {
+                listOf(promoted) + baseOrder.filterNot { it.id == promotedId }
+            } else {
+                baseOrder
+            }
+        } else {
+            baseOrder
         }
         val otherRemaining = when (kind) {
             MediaKind.PHOTO -> overview.videos.undecided
@@ -95,6 +121,7 @@ class SortViewModel(
             canUndo = canUndo,
             showHint = hint,
             otherKindRemaining = otherRemaining,
+            pendingUndoAnimation = undoAnim,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -116,8 +143,9 @@ class SortViewModel(
         val kind = _mediaKind.value
         prefs.setSortOrder(kind, order)
         _sortOrders.update { it + (kind to order) }
-        // Clear skip ordering when user changes sort order so new order takes effect immediately.
+        // Clear skip/promotion ordering when user changes sort order so new order takes effect immediately.
         _skippedOrder.update { it - kind }
+        _promotedItemId.value = null
     }
 
     fun dismissHint() {
@@ -129,6 +157,9 @@ class SortViewModel(
     fun skipCurrent() {
         val item = uiState.value.currentItem ?: return
         val kind = uiState.value.mediaKind
+        if (_promotedItemId.value == item.id) {
+            _promotedItemId.value = null
+        }
         _skippedOrder.update { map ->
             val updated = map[kind].orEmpty().filterNot { it == item.id } + item.id
             map + (kind to updated)
@@ -137,6 +168,9 @@ class SortViewModel(
 
     fun swipe(item: MediaItemEntity, direction: SwipeDirection) {
         dismissHint()
+        if (_promotedItemId.value == item.id) {
+            _promotedItemId.value = null
+        }
         viewModelScope.launch {
             val result = repository.applyDecision(item, direction)
             result.fold(
@@ -160,12 +194,28 @@ class SortViewModel(
         }
     }
 
+    fun consumeUndoAnimation(itemId: String) {
+        if (_pendingUndo.value?.itemId == itemId) {
+            _pendingUndo.value = null
+        }
+    }
+
     fun undoLast() {
         viewModelScope.launch {
             val outcome = repository.undoLast() ?: return@launch
             if (outcome.error != null) {
                 _messages.tryEmit(SortMessage.Error(outcome.error))
             } else {
+                val id = outcome.itemId
+                val direction = outcome.undoneDirection
+                val kind = outcome.itemKind
+                if (id != null && direction != null) {
+                    _promotedItemId.value = id
+                    _pendingUndo.value = UndoAnimation(itemId = id, fromDirection = direction)
+                    if (kind != null && _mediaKind.value != kind) {
+                        selectMediaKind(kind)
+                    }
+                }
                 _messages.tryEmit(SortMessage.Undone(outcome.itemName, outcome.restoredTo))
             }
         }

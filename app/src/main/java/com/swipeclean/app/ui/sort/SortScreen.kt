@@ -2,6 +2,7 @@ package com.swipeclean.app.ui.sort
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -140,6 +141,7 @@ fun SortScreen(
             }
 
             val current = state.currentItem
+            var lastDeckWidthPx by remember { mutableFloatStateOf(1080f) }
             if (current == null) {
                 val otherLabel = if (state.mediaKind == MediaKind.PHOTO) "videos" else "photos"
                 val subtitle = if (state.otherKindRemaining > 0) {
@@ -156,9 +158,41 @@ fun SortScreen(
                     modifier = Modifier.weight(1f),
                 )
             } else {
-                val cardOffsetX = remember(current.id) { Animatable(0f) }
+                val undoAnim = state.pendingUndoAnimation?.takeIf { it.itemId == current.id }
+                val cardOffsetX = remember(current.id) {
+                    val startX = when (undoAnim?.fromDirection) {
+                        SwipeDirection.RIGHT -> lastDeckWidthPx * 1.3f
+                        SwipeDirection.LEFT -> -lastDeckWidthPx * 1.3f
+                        null -> 0f
+                    }
+                    Animatable(startX)
+                }
                 val cardOffsetY = remember(current.id) { Animatable(0f) }
-                var lastDeckWidthPx by remember { mutableFloatStateOf(1080f) }
+
+                // Play the exact reverse of the swipe animation when this card returns via Undo.
+                LaunchedEffect(current.id, undoAnim) {
+                    if (undoAnim != null) {
+                        isAnimatingDecision = true
+                        val startX = if (undoAnim.fromDirection == SwipeDirection.RIGHT) {
+                            lastDeckWidthPx * 1.3f
+                        } else {
+                            -lastDeckWidthPx * 1.3f
+                        }
+                        if (abs(cardOffsetX.value) < lastDeckWidthPx * 0.1f) {
+                            cardOffsetX.snapTo(startX)
+                        }
+                        cardOffsetY.snapTo(0f)
+                        cardOffsetX.animateTo(
+                            targetValue = 0f,
+                            animationSpec = tween(
+                                durationMillis = 220,
+                                easing = FastOutSlowInEasing,
+                            ),
+                        )
+                        isAnimatingDecision = false
+                        viewModel.consumeUndoAnimation(current.id)
+                    }
+                }
 
                 fun commitSwipe(direction: SwipeDirection, targetX: Float) {
                     if (isAnimatingDecision) return
