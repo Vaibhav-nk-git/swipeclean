@@ -639,7 +639,7 @@ private fun SwipeMediaCard(
 
     Surface(
         shape = shape,
-        color = MaterialTheme.colorScheme.surface,
+        color = Color(0xFF0C0C0B),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         shadowElevation = 2.dp,
         modifier = modifier,
@@ -651,7 +651,8 @@ private fun SwipeMediaCard(
                     .crossfade(140)
                     .build(),
                 contentDescription = item.displayName,
-                contentScale = ContentScale.Crop,
+                contentScale = ContentScale.Fit,
+                alignment = Alignment.Center,
                 modifier = Modifier.fillMaxSize(),
             )
 
