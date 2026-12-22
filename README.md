@@ -6,11 +6,13 @@ SwipeClean is a native photo and video cleaner (Android in Kotlin/Compose, iOS i
 - **Swipe left** to move it straight to the Recycle Bin (`MediaStore.IS_TRASHED = 1` on Android; in-app Bin on iOS).
 - **Recycle Bin** is the only place files are permanently deleted, one item at a time, with live progress and no system pop-up dialogs on Android.
 
-## Download (Android)
+## Download (Android & iOS)
 
-Download the latest **`SwipeClean.apk`** from [**Releases**](https://github.com/Vaibhav-nk-git/swipeclean/releases/latest) (no GitHub login required).
+> **Why isn't this on the App Store or Play Store?** Apple wants **$99/year** 🍎💸 and Google wants **$25** 🤖💸 — currently operating on a budget of **$0.00 and vibes**.
 
-For iOS build instructions, see [ios/README.md](ios/README.md).
+Grab the latest **`SwipeClean.apk`** (Android 11+) or **`SwipeClean.ipa`** (iOS 17+) from [**Releases**](https://github.com/Vaibhav-nk-git/swipeclean/releases/latest) — full step-by-step install instructions for both Android and iPhone are right on the release page (no GitHub login required).
+
+For building from source on iOS, see [ios/README.md](ios/README.md).
 
 ## Features
 
