@@ -1,20 +1,27 @@
 # SwipeClean
 
-SwipeClean is a native Android app for freeing storage by sorting your photo and video library one item at a time.
+SwipeClean is a native photo and video cleaner (Android in Kotlin/Compose, iOS in `ios/` with SwiftUI/PhotoKit) for freeing storage one item at a time.
 
 - **Swipe right** to keep an item (never shown again).
-- **Swipe left** to move it straight to the Recycle Bin (`MediaStore.IS_TRASHED = 1`).
-- **Recycle Bin** is the only place files are permanently deleted, one item at a time, with live progress and no system pop-up dialogs.
+- **Swipe left** to move it straight to the Recycle Bin (`MediaStore.IS_TRASHED = 1` on Android; in-app Bin on iOS).
+- **Recycle Bin** is the only place files are permanently deleted, one item at a time, with live progress and no system pop-up dialogs on Android.
+
+## Download (Android)
+
+Download the latest **`SwipeClean.apk`** from [**Releases**](https://github.com/Vaibhav-nk-git/swipeclean/releases/latest) (no GitHub login required).
+
+For iOS build instructions, see [ios/README.md](ios/README.md).
 
 ## Features
 
-- **Home**: calm overview with Photos and Videos progress cards and a Recycle Bin summary.
-- **Sort**: smooth swipe deck with next-card peek, drag tints/icons, Trash / Skip / Keep buttons, unlimited Undo backed by Room (`action_log`), per-type sort order (Newest first for photos, Largest first for videos), and a one-time dismissible hint.
+- **Home**: calm overview with Photos and Videos progress cards, a Recycle Bin summary, a dark/light mode toggle (dark by default), and a `?` button to replay the tour.
+- **3-step guided tour**: explains Home, swiping (`KEEP` / `DELETE`), and safe Bin deletion on first entry.
+- **Sort**: uncropped `.fit` deck with next-card peek, bold `KEEP` / `DELETE` stamps, parent-space fast-swipe protection, Trash / Skip / Keep buttons, unlimited Undo with reverse-swipe animation (no noisy bottom popups), clear remaining counter, and labeled per-type sort order (Newest first for photos, Largest first for videos).
 - **Preview**: full-screen pinch-to-zoom & pan for photos and Media3 ExoPlayer controls for videos.
 - **Bin**: 3-column thumbnail grid with long-press multi-select, Select all, Restore, and single-confirmation permanent deletion.
 - **Live progress**: runs one item at a time in an application-scoped coroutine (survives navigation and rotation), keeps the screen awake, supports Cancel, and lets you retry failed items.
 - **Sync**: MediaStore scan on launch plus a debounced `ContentObserver` for external changes.
-- **Light & dark themes**: follows the system theme with a calm neutral palette and one slate-teal accent.
+- **Typography & themes**: bundled `Plus Jakarta Sans` + `Inter` fonts (tabular numerals) and polished dark/light themes (dark mode default).
 
 ## Build from the command line
 
