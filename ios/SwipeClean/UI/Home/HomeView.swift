@@ -57,7 +57,7 @@ struct HomeView: View {
                     title: "Photos",
                     systemImage: "photo",
                     stats: overview.photos,
-                    emptyLabel: "No photos found"
+                    emptyLabel: repository.isScanning ? "Scanning library…" : "No photos found"
                 ) {
                     onOpenSort(.photo)
                 }
@@ -67,7 +67,7 @@ struct HomeView: View {
                     title: "Videos",
                     systemImage: "video",
                     stats: overview.videos,
-                    emptyLabel: "No videos found"
+                    emptyLabel: repository.isScanning ? "Scanning library…" : "No videos found"
                 ) {
                     onOpenSort(.video)
                 }
@@ -76,6 +76,9 @@ struct HomeView: View {
             }
             .padding(.horizontal, Spacing.md)
             .padding(.vertical, Spacing.lg)
+        }
+        .refreshable {
+            await repository.syncWithPhotoLibrary()
         }
         .background(p.background.ignoresSafeArea())
     }

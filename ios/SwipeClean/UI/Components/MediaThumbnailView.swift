@@ -24,6 +24,10 @@ struct MediaThumbnailView: View {
                     .resizable()
                     .aspectRatio(contentMode: contentMode)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ProgressView()
+                    .tint(Color.white.opacity(0.6))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
 
             if showVideoBadge && item.kind == .video {

@@ -40,12 +40,16 @@ final class MediaRepository: NSObject, ObservableObject, PHPhotoLibraryChangeObs
     @Published var showTour: Bool
     @Published var operationProgress: OperationProgress?
     @Published var pendingUndoAnimation: UndoAnimationState?
+    @Published var isScanning: Bool = false
     @Published var errorMessage: String?
 
     private var nextLogId: Int64 = 1
     private var skippedOrder: [MediaKind: [String]] = [:]
     private var promotedItemId: String?
     private var isObserving = false
+    private var isSyncing = false
+    private var needsResync = false
+    private var enrichedIds = Set<String>()
 
     let prefs = Prefs()
     let store = LocalStore()
@@ -176,25 +180,77 @@ final class MediaRepository: NSObject, ObservableObject, PHPhotoLibraryChangeObs
 
     func syncWithPhotoLibrary() async {
         guard isAuthorized else { return }
+        if isSyncing {
+            needsResync = true
+            return
+        }
+        isSyncing = true
+        if items.isEmpty { isScanning = true }
+
+        defer {
+            isSyncing = false
+            isScanning = false
+            if needsResync {
+                needsResync = false
+                Task { await self.syncWithPhotoLibrary() }
+            }
+        }
+
         let scanned = await Task.detached(priority: .userInitiated) { [photoSource] in
             photoSource.scanAll()
         }.value
 
         let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
         let diff = SyncDiff.compute(scanned: scanned, existing: items, nowMs: nowMs)
-        guard !diff.isEmpty else { return }
+        if !diff.isEmpty {
+            var byId = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
+            for inserted in diff.toInsert { byId[inserted.id] = inserted }
+            for updated in diff.toUpdate {
+                // Keep previously enriched filename/size when fast scan only provides placeholder metadata.
+                var merged = updated
+                if let prev = byId[updated.id], enrichedIds.contains(prev.id) {
+                    merged.displayName = prev.displayName
+                    merged.sizeBytes = prev.sizeBytes
+                }
+                byId[merged.id] = merged
+            }
+            for deletedId in diff.toDeleteIds {
+                byId.removeValue(forKey: deletedId)
+                enrichedIds.remove(deletedId)
+            }
 
-        var byId = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
-        for inserted in diff.toInsert { byId[inserted.id] = inserted }
-        for updated in diff.toUpdate { byId[updated.id] = updated }
-        for deletedId in diff.toDeleteIds { byId.removeValue(forKey: deletedId) }
-
-        items = Array(byId.values)
-        if !diff.toDeleteIds.isEmpty {
-            let deletedSet = Set(diff.toDeleteIds)
-            actionLog.removeAll { deletedSet.contains($0.itemId) }
+            items = Array(byId.values)
+            if !diff.toDeleteIds.isEmpty {
+                let deletedSet = Set(diff.toDeleteIds)
+                actionLog.removeAll { deletedSet.contains($0.itemId) }
+            }
+            await persist()
         }
-        await persist()
+    }
+
+    /// Lazily fetches real filename & file size for visible cards without blocking initial library load.
+    func enrichMetadataIfNeeded(for itemId: String) {
+        guard !enrichedIds.contains(itemId) else { return }
+        enrichedIds.insert(itemId)
+        Task.detached(priority: .utility) { [weak self, photoSource] in
+            let meta = photoSource.fetchMetadata(localIdentifier: itemId)
+            await MainActor.run {
+                guard let self,
+                      let index = self.items.firstIndex(where: { $0.id == itemId }) else { return }
+                var changed = false
+                if let name = meta.name, self.items[index].displayName != name {
+                    self.items[index].displayName = name
+                    changed = true
+                }
+                if let bytes = meta.sizeBytes, bytes > 0, self.items[index].sizeBytes != bytes {
+                    self.items[index].sizeBytes = bytes
+                    changed = true
+                }
+                if changed {
+                    Task { await self.persist() }
+                }
+            }
+        }
     }
 
     func toggleTheme() {

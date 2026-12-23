@@ -127,12 +127,18 @@ struct SortView: View {
                                 }
                         )
                     }
-                    .onAppear { lastDeckWidth = width }
+                    .onAppear {
+                        lastDeckWidth = width
+                        repository.enrichMetadataIfNeeded(for: current.id)
+                        if let next { repository.enrichMetadataIfNeeded(for: next.id) }
+                    }
                     .onChange(of: width) { _, newWidth in lastDeckWidth = newWidth }
                     .onChange(of: repository.pendingUndoAnimation) { _, anim in
                         playUndoIfMatching(currentId: current.id, anim: anim, width: width)
                     }
                     .onChange(of: current.id) { _, newId in
+                        repository.enrichMetadataIfNeeded(for: newId)
+                        if let next { repository.enrichMetadataIfNeeded(for: next.id) }
                         playUndoIfMatching(currentId: newId, anim: repository.pendingUndoAnimation, width: width)
                     }
                 }
@@ -179,6 +185,16 @@ struct SortView: View {
                 }
                 .padding(.top, Spacing.xs)
                 .padding(.bottom, Spacing.md)
+            } else if repository.isScanning {
+                VStack(spacing: Spacing.md) {
+                    ProgressView()
+                        .tint(p.accent)
+                        .scaleEffect(1.2)
+                    Text("Scanning your library…")
+                        .font(AppFont.body())
+                        .foregroundStyle(p.textSecondary)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 let otherLabel = repository.selectedKind == .photo ? "videos" : "photos"
                 let otherCount = repository.otherKindRemaining()
